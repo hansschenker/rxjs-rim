@@ -1,0 +1,60 @@
+{
+  "schemaVersion": "0.1.0",
+  "status": "reference-candidates-not-runtime-verified",
+  "cases": [
+    {
+      "caseId": "overlap",
+      "strategy": "CON.Overlap",
+      "lookupTopology": "Dynamic Expansion",
+      "implementation": "mergeMap",
+      "ruleId": "merge-map",
+      "expression": "mergeMap(executeRequest, 2)",
+      "operatorBddScenarios": [
+        "AdmitValue",
+        "QueueValue",
+        "InnerCompletesWithQueue"
+      ],
+      "assessment": "Candidate agrees with the stated busy-arrival policy in this reference case. Runtime obligations and unresolved business choices remain."
+    },
+    {
+      "caseId": "latest",
+      "strategy": "CON.Latest",
+      "lookupTopology": "Dynamic Expansion",
+      "implementation": "switchMap",
+      "ruleId": "switch-map",
+      "expression": "switchMap(executeRequest)",
+      "operatorBddScenarios": [
+        "SwitchToNewInner",
+        "ForwardInnerValue"
+      ],
+      "assessment": "Candidate agrees with the stated busy-arrival policy in this reference case. Runtime obligations and unresolved business choices remain."
+    },
+    {
+      "caseId": "queue",
+      "strategy": "CON.Queue",
+      "lookupTopology": "Dynamic Expansion",
+      "implementation": "concatMap",
+      "ruleId": "concat-map",
+      "expression": "concatMap(executeRequest)",
+      "operatorBddScenarios": [
+        "QueueValue",
+        "InnerCompletesWithQueue"
+      ],
+      "assessment": "Candidate agrees with the stated busy-arrival policy in this reference case. Runtime obligations and unresolved business choices remain."
+    },
+    {
+      "caseId": "ignore",
+      "strategy": "CON.Ignore",
+      "lookupTopology": "Dynamic Expansion",
+      "implementation": "exhaustMap",
+      "ruleId": "exhaust-map",
+      "expression": "exhaustMap(executeRequest)",
+      "operatorBddScenarios": [
+        "IgnoreWhileBusy",
+        "AdmitValue",
+        "InnerCompletesSourceActive"
+      ],
+      "assessment": "Candidate agrees with the stated busy-arrival policy in this reference case. Runtime obligations and unresolved business choices remain."
+    }
+  ]
+}

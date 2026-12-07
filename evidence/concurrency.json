@@ -1,0 +1,483 @@
+{
+  "version": "0.1.0",
+  "rxjsVersion": "7.8.2",
+  "provenance": {
+    "rst": {
+      "repository": "hansschenker/rxjs-semantic-topology",
+      "commit": "39930c3eaf4335890c5404d6af717c7f13671049",
+      "graphBlob": "238e561a6d839c196bbe77c5a2386d798816a767",
+      "rulesBlob": "2c6f840c7e84c8a0e420a3555e1d4005f46c7524"
+    },
+    "bdd": {
+      "repository": "hansschenker/rxjs-bdd",
+      "commit": "2ff68e4b9c9c7266fd5e8a55cdb1f4939f43b42a"
+    },
+    "vocabulary": {
+      "repository": "hansschenker/rxjs-vocabulary",
+      "commit": "b3bf982dd375bf14e684d2f0c6307a3de7bcb695"
+    }
+  },
+  "nodes": [
+    {
+      "id": "topology:Dynamic Expansion",
+      "kind": "Topology",
+      "name": "Dynamic Expansion",
+      "cardinality": "1 → 1` (internal fan-out)",
+      "type": "T* → (R*)*",
+      "intention": "Describe inner Observables",
+      "phase": 2,
+      "view": "primary-ports"
+    },
+    {
+      "id": "topology:Flattening",
+      "kind": "Topology",
+      "name": "Flattening",
+      "cardinality": "1 → 1` (internal fan-in)",
+      "type": "(T*)* → T*",
+      "intention": "Connect and combine inner executions",
+      "phase": 2,
+      "view": "primary-ports"
+    },
+    {
+      "id": "CON",
+      "kind": "Family",
+      "name": "Concurrency",
+      "question": "What should happen when new work arrives while other work is active?"
+    },
+    {
+      "id": "parameter:sel",
+      "kind": "Parameterization",
+      "notation": "sel",
+      "name": "Selectors",
+      "specializations": "Key, element, duration, closing, inner Observable, replacement selector"
+    },
+    {
+      "id": "parameter:max",
+      "kind": "Parameterization",
+      "notation": "max",
+      "name": "Concurrency limits",
+      "specializations": "Single, bounded overlap, unbounded overlap"
+    },
+    {
+      "id": "CON.Overlap",
+      "kind": "Strategy",
+      "name": "Overlap",
+      "atlasId": "concurrency.merge",
+      "question": "May multiple work executions overlap?",
+      "behavior": "Admit work concurrently; queue at capacity; drain admitted work after outer completion.",
+      "parameterNotes": "Projection or inner descriptions; concurrency limit; optional reducer/seed",
+      "example": "Upload independent files concurrently.",
+      "caveat": "Ordering is not guaranteed. Bounded mergeMap defers projection until admission. expand also introduces recursive feedback."
+    },
+    {
+      "id": "CON.Latest",
+      "kind": "Strategy",
+      "name": "Replace with latest",
+      "atlasId": "concurrency.switch",
+      "question": "Does a new request make earlier work obsolete?",
+      "behavior": "On new work unsubscribe the prior inner, then connect latest; forward the active inner's results.",
+      "parameterNotes": "Projection or inner descriptions; optional state projection/seed",
+      "example": "Live search for the newest query.",
+      "caveat": "Unsubscription requests teardown; external work stops only if producer implements cancellation."
+    },
+    {
+      "id": "CON.Queue",
+      "kind": "Strategy",
+      "name": "Queue",
+      "atlasId": "concurrency.concat",
+      "question": "Must every request be processed in arrival order?",
+      "behavior": "Queue new work; connect one inner at a time; admit next after successful inner completion.",
+      "parameterNotes": "Projection or inner descriptions",
+      "example": "Persist ordered edits.",
+      "caveat": "A never-completing inner blocks the queue. Fused concatMap delays projection until admission."
+    },
+    {
+      "id": "CON.Ignore",
+      "kind": "Strategy",
+      "name": "Ignore while busy",
+      "atlasId": "concurrency.exhaust",
+      "question": "Should new requests be ignored while current work is active?",
+      "behavior": "Admit only when idle; reject new work while busy; release admission on inner completion.",
+      "parameterNotes": "Projection or inner descriptions",
+      "example": "Ignore repeated login clicks during authentication.",
+      "caveat": "Rejected values do not invoke exhaustMap projection. This is not a queue."
+    },
+    {
+      "id": "implementation:concatMap",
+      "kind": "Implementation",
+      "name": "concatMap",
+      "api": "pipeable-profile",
+      "imports": [
+        "rxjs",
+        "rxjs/operators"
+      ],
+      "behavior": "Queue outer values; project when capacity available; connect serially.",
+      "policies": [
+        "concurrency.concat"
+      ],
+      "source": "strategy-atlas"
+    },
+    {
+      "id": "implementation:exhaustMap",
+      "kind": "Implementation",
+      "name": "exhaustMap",
+      "api": "pipeable-profile",
+      "imports": [
+        "rxjs",
+        "rxjs/operators"
+      ],
+      "behavior": "Ignore outer values while busy; do not invoke their projections.",
+      "policies": [
+        "concurrency.exhaust"
+      ],
+      "source": "strategy-atlas"
+    },
+    {
+      "id": "implementation:mergeMap",
+      "kind": "Implementation",
+      "name": "mergeMap",
+      "api": "pipeable-profile",
+      "imports": [
+        "rxjs",
+        "rxjs/operators"
+      ],
+      "behavior": "Project and connect; queue outer values at capacity.",
+      "policies": [
+        "concurrency.merge"
+      ],
+      "source": "strategy-atlas"
+    },
+    {
+      "id": "implementation:switchMap",
+      "kind": "Implementation",
+      "name": "switchMap",
+      "api": "pipeable-profile",
+      "imports": [
+        "rxjs",
+        "rxjs/operators"
+      ],
+      "behavior": "Cancel previous inner, then project/connect latest outer value.",
+      "policies": [
+        "concurrency.switch"
+      ],
+      "source": "strategy-atlas"
+    }
+  ],
+  "edges": [
+    {
+      "from": "CON",
+      "relation": "contains",
+      "to": "CON.Overlap"
+    },
+    {
+      "from": "CON.Overlap",
+      "relation": "hasFacet",
+      "to": "parameter:sel",
+      "status": "proposed",
+      "meaning": "Potential specialization dimension; not necessarily an argument or required for every realization."
+    },
+    {
+      "from": "CON.Overlap",
+      "relation": "hasFacet",
+      "to": "parameter:max",
+      "status": "proposed",
+      "meaning": "Potential specialization dimension; not necessarily an argument or required for every realization."
+    },
+    {
+      "from": "CON",
+      "relation": "contains",
+      "to": "CON.Latest"
+    },
+    {
+      "from": "CON.Latest",
+      "relation": "hasFacet",
+      "to": "parameter:sel",
+      "status": "proposed",
+      "meaning": "Potential specialization dimension; not necessarily an argument or required for every realization."
+    },
+    {
+      "from": "CON",
+      "relation": "contains",
+      "to": "CON.Queue"
+    },
+    {
+      "from": "CON.Queue",
+      "relation": "hasFacet",
+      "to": "parameter:sel",
+      "status": "proposed",
+      "meaning": "Potential specialization dimension; not necessarily an argument or required for every realization."
+    },
+    {
+      "from": "CON",
+      "relation": "contains",
+      "to": "CON.Ignore"
+    },
+    {
+      "from": "CON.Ignore",
+      "relation": "hasFacet",
+      "to": "parameter:sel",
+      "status": "proposed",
+      "meaning": "Potential specialization dimension; not necessarily an argument or required for every realization."
+    },
+    {
+      "from": "implementation:concatMap",
+      "relation": "realizes",
+      "to": "CON.Queue",
+      "role": "primary"
+    },
+    {
+      "from": "implementation:concatMap",
+      "relation": "hasTopology",
+      "to": "topology:Dynamic Expansion"
+    },
+    {
+      "from": "implementation:concatMap",
+      "relation": "hasTopology",
+      "to": "topology:Flattening"
+    },
+    {
+      "from": "implementation:exhaustMap",
+      "relation": "realizes",
+      "to": "CON.Ignore",
+      "role": "primary"
+    },
+    {
+      "from": "implementation:exhaustMap",
+      "relation": "hasTopology",
+      "to": "topology:Dynamic Expansion"
+    },
+    {
+      "from": "implementation:exhaustMap",
+      "relation": "hasTopology",
+      "to": "topology:Flattening"
+    },
+    {
+      "from": "implementation:mergeMap",
+      "relation": "realizes",
+      "to": "CON.Overlap",
+      "role": "primary"
+    },
+    {
+      "from": "implementation:mergeMap",
+      "relation": "hasTopology",
+      "to": "topology:Dynamic Expansion"
+    },
+    {
+      "from": "implementation:mergeMap",
+      "relation": "hasTopology",
+      "to": "topology:Flattening"
+    },
+    {
+      "from": "implementation:switchMap",
+      "relation": "realizes",
+      "to": "CON.Latest",
+      "role": "primary"
+    },
+    {
+      "from": "implementation:switchMap",
+      "relation": "hasTopology",
+      "to": "topology:Dynamic Expansion"
+    },
+    {
+      "from": "implementation:switchMap",
+      "relation": "hasTopology",
+      "to": "topology:Flattening"
+    },
+    {
+      "from": "topology:Flattening",
+      "relation": "supports",
+      "to": "CON.Queue",
+      "meaning": "Evidence of a recorded realization; not sufficient for selection."
+    },
+    {
+      "from": "topology:Dynamic Expansion",
+      "relation": "supports",
+      "to": "CON.Queue",
+      "meaning": "Evidence of a recorded realization; not sufficient for selection."
+    },
+    {
+      "from": "topology:Flattening",
+      "relation": "supports",
+      "to": "CON.Ignore",
+      "meaning": "Evidence of a recorded realization; not sufficient for selection."
+    },
+    {
+      "from": "topology:Dynamic Expansion",
+      "relation": "supports",
+      "to": "CON.Ignore",
+      "meaning": "Evidence of a recorded realization; not sufficient for selection."
+    },
+    {
+      "from": "topology:Dynamic Expansion",
+      "relation": "supports",
+      "to": "CON.Overlap",
+      "meaning": "Evidence of a recorded realization; not sufficient for selection."
+    },
+    {
+      "from": "topology:Flattening",
+      "relation": "supports",
+      "to": "CON.Overlap",
+      "meaning": "Evidence of a recorded realization; not sufficient for selection."
+    },
+    {
+      "from": "topology:Flattening",
+      "relation": "supports",
+      "to": "CON.Latest",
+      "meaning": "Evidence of a recorded realization; not sufficient for selection."
+    },
+    {
+      "from": "topology:Dynamic Expansion",
+      "relation": "supports",
+      "to": "CON.Latest",
+      "meaning": "Evidence of a recorded realization; not sufficient for selection."
+    }
+  ],
+  "variants": [
+    {
+      "id": "merge-map",
+      "strategy": "CON.Overlap",
+      "topology": "Dynamic Expansion",
+      "implementation": "mergeMap",
+      "input": "first-order",
+      "output": "first-order",
+      "required": [
+        "sel"
+      ],
+      "optional": [
+        "max"
+      ],
+      "preconditions": [
+        "max, if supplied, is a positive integer or Infinity"
+      ],
+      "expression": "mergeMap(sel, max?)",
+      "obligations": [
+        "Admit up to capacity; queue at capacity; drain on outer completion.",
+        "Physical cancellation depends on teardown."
+      ]
+    },
+    {
+      "id": "switch-map",
+      "strategy": "CON.Latest",
+      "topology": "Dynamic Expansion",
+      "implementation": "switchMap",
+      "input": "first-order",
+      "output": "first-order",
+      "required": [
+        "sel"
+      ],
+      "optional": [],
+      "preconditions": [],
+      "expression": "switchMap(sel)",
+      "obligations": [
+        "Unsubscribe previous inner before connecting latest; outer completion waits for active inner.",
+        "Physical cancellation depends on teardown."
+      ]
+    },
+    {
+      "id": "concat-map",
+      "strategy": "CON.Queue",
+      "topology": "Dynamic Expansion",
+      "implementation": "concatMap",
+      "input": "first-order",
+      "output": "first-order",
+      "required": [
+        "sel"
+      ],
+      "optional": [],
+      "preconditions": [],
+      "expression": "concatMap(sel)",
+      "obligations": [
+        "Queue; connect one inner at a time; advance on completion.",
+        "Physical cancellation depends on teardown."
+      ]
+    },
+    {
+      "id": "exhaust-map",
+      "strategy": "CON.Ignore",
+      "topology": "Dynamic Expansion",
+      "implementation": "exhaustMap",
+      "input": "first-order",
+      "output": "first-order",
+      "required": [
+        "sel"
+      ],
+      "optional": [],
+      "preconditions": [],
+      "expression": "exhaustMap(sel)",
+      "obligations": [
+        "Reject new work while active; rejected outer values do not invoke projection.",
+        "Physical cancellation depends on teardown."
+      ]
+    }
+  ],
+  "contracts": [
+    {
+      "implementation": "mergeMap",
+      "path": "spec/convertible/mergeMap.feature",
+      "blob": "e298f1e855072785f659792785277b9a79ef39be",
+      "scenarios": [
+        {
+          "name": "AdmitValue",
+          "excerpt": "Scenario: AdmitValue\n  Given subscription.active == true\n  And active.count < concurrent\n  When source.next(value)\n  Then inner.subscribe(project(value))\n  And active.count = active.count + 1"
+        },
+        {
+          "name": "QueueValue",
+          "excerpt": "Scenario: QueueValue\n  Given subscription.active == true\n  And active.count >= concurrent\n  When source.next(value)\n  Then queue.push(value)\n  And queue.length = queue.length + 1\n  And emit nothing"
+        },
+        {
+          "name": "InnerCompletesWithQueue",
+          "excerpt": "Scenario: InnerCompletesWithQueue\n  Given active.count > 0\n  And queue.length > 0\n  When inner.complete()\n  Then inner.subscribe(project(queue.shift()))\n  And queue.length = queue.length - 1"
+        }
+      ]
+    },
+    {
+      "implementation": "switchMap",
+      "path": "spec/convertible/switchMap.feature",
+      "blob": "2358b7e5ffb655b2fe7f350f982dac50a452f7a2",
+      "scenarios": [
+        {
+          "name": "SwitchToNewInner",
+          "excerpt": "Scenario: SwitchToNewInner\n  Given subscription.active == true\n  And inner.active == true\n  When source.next(value)\n  Then inner.unsubscribe()\n  And inner.subscribe(project(value))"
+        },
+        {
+          "name": "ForwardInnerValue",
+          "excerpt": "Scenario: ForwardInnerValue\n  Given inner.active == true\n  When inner.next(value)\n  Then emit value"
+        }
+      ]
+    },
+    {
+      "implementation": "concatMap",
+      "path": "spec/convertible/concatMap.feature",
+      "blob": "280741af8efe1f9a792c9cfa6987de9f347a838a",
+      "scenarios": [
+        {
+          "name": "QueueValue",
+          "excerpt": "Scenario: QueueValue\n  Given subscription.active == true\n  And inner.active == true\n  When source.next(value)\n  Then queue.push(value)\n  And queue.length = queue.length + 1\n  And emit nothing"
+        },
+        {
+          "name": "InnerCompletesWithQueue",
+          "excerpt": "Scenario: InnerCompletesWithQueue\n  Given inner.active == true\n  And queue.length > 0\n  When inner.complete()\n  Then inner.subscribe(project(queue.shift()))\n  And queue.length = queue.length - 1"
+        }
+      ]
+    },
+    {
+      "implementation": "exhaustMap",
+      "path": "spec/convertible/exhaustMap.feature",
+      "blob": "a28cedef95537d95704f253570363f52a71d653c",
+      "scenarios": [
+        {
+          "name": "IgnoreWhileBusy",
+          "excerpt": "Scenario: IgnoreWhileBusy\n  Given subscription.active == true\n  And inner.active == true\n  When source.next(value)\n  Then emit nothing"
+        },
+        {
+          "name": "AdmitValue",
+          "excerpt": "Scenario: AdmitValue\n  Given subscription.active == true\n  And inner.active == false\n  When source.next(value)\n  Then inner.active = true\n  And inner.subscribe(project(value))"
+        },
+        {
+          "name": "InnerCompletesSourceActive",
+          "excerpt": "Scenario: InnerCompletesSourceActive\n  Given inner.active == true\n  And source.completed == false\n  When inner.complete()\n  Then inner.active = false"
+        }
+      ]
+    }
+  ]
+}

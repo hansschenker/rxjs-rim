@@ -1,0 +1,646 @@
+{
+  "schemaVersion": "0.1.0",
+  "rxjsVersion": "7.8.2",
+  "feature": "RequestConcurrency",
+  "cases": [
+    {
+      "id": "overlap",
+      "business": {
+        "given": [
+          {
+            "id": "overlap.G1",
+            "text": "A consumer is connected to the workflow."
+          },
+          {
+            "id": "overlap.G2",
+            "text": "Each accepted request is executed by a domain producer that describes a stream of results."
+          },
+          {
+            "id": "overlap.G3",
+            "text": "Exactly one request A is active."
+          }
+        ],
+        "when": [
+          {
+            "id": "overlap.W1",
+            "text": "A new request B arrives."
+          }
+        ],
+        "then": [
+          {
+            "id": "overlap.T1",
+            "text": "Start request B without disconnecting request A."
+          },
+          {
+            "id": "overlap.T2",
+            "text": "Allow at most two concurrent requests."
+          },
+          {
+            "id": "overlap.T3",
+            "text": "Queue further arrivals until capacity becomes available."
+          }
+        ]
+      },
+      "domainBindings": [
+        {
+          "name": "requests$",
+          "role": "source",
+          "type": "Request*"
+        },
+        {
+          "name": "executeRequest",
+          "role": "producer",
+          "type": "Request! → Result*"
+        },
+        {
+          "name": "results$",
+          "role": "output",
+          "type": "Result*"
+        }
+      ],
+      "intention": {
+        "phase": "Transformation",
+        "topology": {
+          "external": "1 → 1",
+          "patterns": [
+            "Dynamic Expansion",
+            "Flattening"
+          ],
+          "input": "first-order",
+          "output": "first-order"
+        },
+        "family": "CON",
+        "strategy": "CON.Overlap",
+        "parameterization": [
+          {
+            "category": "sel",
+            "role": "inner producer",
+            "value": {
+              "kind": "binding",
+              "ref": "executeRequest"
+            },
+            "clauseIds": [
+              "overlap.G2"
+            ]
+          },
+          {
+            "category": "max",
+            "role": "maximum concurrent executions",
+            "value": {
+              "kind": "integer",
+              "value": 2
+            },
+            "clauseIds": [
+              "overlap.T2"
+            ]
+          }
+        ],
+        "trace": [
+          {
+            "decision": "topology",
+            "clauseIds": [
+              "overlap.G2",
+              "overlap.W1"
+            ]
+          },
+          {
+            "decision": "family",
+            "clauseIds": [
+              "overlap.G3",
+              "overlap.W1"
+            ]
+          },
+          {
+            "decision": "strategy",
+            "clauseIds": [
+              "overlap.T1",
+              "overlap.T2",
+              "overlap.T3"
+            ]
+          }
+        ],
+        "constraints": [
+          {
+            "text": "Keep request A connected when B starts.",
+            "clauseIds": [
+              "overlap.T1"
+            ]
+          },
+          {
+            "text": "At most two active inner executions.",
+            "clauseIds": [
+              "overlap.T2"
+            ]
+          },
+          {
+            "text": "At capacity, defer new work until an active inner completes.",
+            "clauseIds": [
+              "overlap.T3"
+            ]
+          }
+        ]
+      },
+      "obligations": [
+        {
+          "id": "overlap.O1",
+          "text": "B connects while A remains connected.",
+          "clauseIds": [
+            "overlap.T1",
+            "overlap.T2",
+            "overlap.T3"
+          ],
+          "status": "not-run"
+        },
+        {
+          "id": "overlap.O2",
+          "text": "An additional arrival at capacity does not start until capacity is released.",
+          "clauseIds": [
+            "overlap.T1",
+            "overlap.T2",
+            "overlap.T3"
+          ],
+          "status": "not-run"
+        }
+      ],
+      "assumptions": [
+        "Reference case concerns one independent connection; no sharing or timing modulation is requested.",
+        "Requests and result types are symbolic domain dependencies; producer creation and effects are supplied externally.",
+        "Normal, non-reentrant event ordering is assumed in this initial reference case."
+      ],
+      "unresolved": [
+        "Domain error handling and outer completion policy are not fully specified by the business scenario.",
+        "Physical cancellation of external work requires a teardown-capable producer; unsubscription alone does not prove physical cancellation.",
+        "Memory/backpressure and producer lifetime requirements need separate review."
+      ]
+    },
+    {
+      "id": "latest",
+      "business": {
+        "given": [
+          {
+            "id": "latest.G1",
+            "text": "A consumer is connected to the workflow."
+          },
+          {
+            "id": "latest.G2",
+            "text": "Each accepted request is executed by a domain producer that describes a stream of results."
+          },
+          {
+            "id": "latest.G3",
+            "text": "Exactly one request A is active."
+          }
+        ],
+        "when": [
+          {
+            "id": "latest.W1",
+            "text": "A new request B arrives."
+          }
+        ],
+        "then": [
+          {
+            "id": "latest.T1",
+            "text": "Disconnect the previous request A."
+          },
+          {
+            "id": "latest.T2",
+            "text": "Start request B."
+          },
+          {
+            "id": "latest.T3",
+            "text": "Do not forward later results from the disconnected request A."
+          }
+        ]
+      },
+      "domainBindings": [
+        {
+          "name": "requests$",
+          "role": "source",
+          "type": "Request*"
+        },
+        {
+          "name": "executeRequest",
+          "role": "producer",
+          "type": "Request! → Result*"
+        },
+        {
+          "name": "results$",
+          "role": "output",
+          "type": "Result*"
+        }
+      ],
+      "intention": {
+        "phase": "Transformation",
+        "topology": {
+          "external": "1 → 1",
+          "patterns": [
+            "Dynamic Expansion",
+            "Flattening"
+          ],
+          "input": "first-order",
+          "output": "first-order"
+        },
+        "family": "CON",
+        "strategy": "CON.Latest",
+        "parameterization": [
+          {
+            "category": "sel",
+            "role": "inner producer",
+            "value": {
+              "kind": "binding",
+              "ref": "executeRequest"
+            },
+            "clauseIds": [
+              "latest.G2"
+            ]
+          }
+        ],
+        "trace": [
+          {
+            "decision": "topology",
+            "clauseIds": [
+              "latest.G2",
+              "latest.W1"
+            ]
+          },
+          {
+            "decision": "family",
+            "clauseIds": [
+              "latest.G3",
+              "latest.W1"
+            ]
+          },
+          {
+            "decision": "strategy",
+            "clauseIds": [
+              "latest.T1",
+              "latest.T2",
+              "latest.T3"
+            ]
+          }
+        ],
+        "constraints": [
+          {
+            "text": "Unsubscribe A before connecting B.",
+            "clauseIds": [
+              "latest.T1",
+              "latest.T2"
+            ]
+          },
+          {
+            "text": "Only the currently active inner can forward new results.",
+            "clauseIds": [
+              "latest.T3"
+            ]
+          }
+        ]
+      },
+      "obligations": [
+        {
+          "id": "latest.O1",
+          "text": "A's inner subscription ends at replacement.",
+          "clauseIds": [
+            "latest.T1",
+            "latest.T2",
+            "latest.T3"
+          ],
+          "status": "not-run"
+        },
+        {
+          "id": "latest.O2",
+          "text": "B connects at replacement; subsequent results from A are not forwarded.",
+          "clauseIds": [
+            "latest.T1",
+            "latest.T2",
+            "latest.T3"
+          ],
+          "status": "not-run"
+        }
+      ],
+      "assumptions": [
+        "Reference case concerns one independent connection; no sharing or timing modulation is requested.",
+        "Requests and result types are symbolic domain dependencies; producer creation and effects are supplied externally.",
+        "Normal, non-reentrant event ordering is assumed in this initial reference case."
+      ],
+      "unresolved": [
+        "Domain error handling and outer completion policy are not fully specified by the business scenario.",
+        "Physical cancellation of external work requires a teardown-capable producer; unsubscription alone does not prove physical cancellation.",
+        "Memory/backpressure and producer lifetime requirements need separate review."
+      ]
+    },
+    {
+      "id": "queue",
+      "business": {
+        "given": [
+          {
+            "id": "queue.G1",
+            "text": "A consumer is connected to the workflow."
+          },
+          {
+            "id": "queue.G2",
+            "text": "Each accepted request is executed by a domain producer that describes a stream of results."
+          },
+          {
+            "id": "queue.G3",
+            "text": "Exactly one request A is active."
+          }
+        ],
+        "when": [
+          {
+            "id": "queue.W1",
+            "text": "A new request B arrives."
+          }
+        ],
+        "then": [
+          {
+            "id": "queue.T1",
+            "text": "Keep request A active."
+          },
+          {
+            "id": "queue.T2",
+            "text": "Queue request B until request A successfully completes."
+          },
+          {
+            "id": "queue.T3",
+            "text": "Process queued requests in their arrival order."
+          }
+        ]
+      },
+      "domainBindings": [
+        {
+          "name": "requests$",
+          "role": "source",
+          "type": "Request*"
+        },
+        {
+          "name": "executeRequest",
+          "role": "producer",
+          "type": "Request! → Result*"
+        },
+        {
+          "name": "results$",
+          "role": "output",
+          "type": "Result*"
+        }
+      ],
+      "intention": {
+        "phase": "Transformation",
+        "topology": {
+          "external": "1 → 1",
+          "patterns": [
+            "Dynamic Expansion",
+            "Flattening"
+          ],
+          "input": "first-order",
+          "output": "first-order"
+        },
+        "family": "CON",
+        "strategy": "CON.Queue",
+        "parameterization": [
+          {
+            "category": "sel",
+            "role": "inner producer",
+            "value": {
+              "kind": "binding",
+              "ref": "executeRequest"
+            },
+            "clauseIds": [
+              "queue.G2"
+            ]
+          }
+        ],
+        "trace": [
+          {
+            "decision": "topology",
+            "clauseIds": [
+              "queue.G2",
+              "queue.W1"
+            ]
+          },
+          {
+            "decision": "family",
+            "clauseIds": [
+              "queue.G3",
+              "queue.W1"
+            ]
+          },
+          {
+            "decision": "strategy",
+            "clauseIds": [
+              "queue.T1",
+              "queue.T2",
+              "queue.T3"
+            ]
+          }
+        ],
+        "constraints": [
+          {
+            "text": "Keep the current inner connected; at most one active inner.",
+            "clauseIds": [
+              "queue.T1",
+              "queue.T2"
+            ]
+          },
+          {
+            "text": "Admit queued work in FIFO order after successful completion.",
+            "clauseIds": [
+              "queue.T2",
+              "queue.T3"
+            ]
+          }
+        ]
+      },
+      "obligations": [
+        {
+          "id": "queue.O1",
+          "text": "B is not connected before A successfully completes.",
+          "clauseIds": [
+            "queue.T1",
+            "queue.T2",
+            "queue.T3"
+          ],
+          "status": "not-run"
+        },
+        {
+          "id": "queue.O2",
+          "text": "Queued requests connect in arrival order.",
+          "clauseIds": [
+            "queue.T1",
+            "queue.T2",
+            "queue.T3"
+          ],
+          "status": "not-run"
+        }
+      ],
+      "assumptions": [
+        "Reference case concerns one independent connection; no sharing or timing modulation is requested.",
+        "Requests and result types are symbolic domain dependencies; producer creation and effects are supplied externally.",
+        "Normal, non-reentrant event ordering is assumed in this initial reference case."
+      ],
+      "unresolved": [
+        "Domain error handling and outer completion policy are not fully specified by the business scenario.",
+        "Physical cancellation of external work requires a teardown-capable producer; unsubscription alone does not prove physical cancellation.",
+        "Memory/backpressure and producer lifetime requirements need separate review."
+      ]
+    },
+    {
+      "id": "ignore",
+      "business": {
+        "given": [
+          {
+            "id": "ignore.G1",
+            "text": "A consumer is connected to the workflow."
+          },
+          {
+            "id": "ignore.G2",
+            "text": "Each accepted request is executed by a domain producer that describes a stream of results."
+          },
+          {
+            "id": "ignore.G3",
+            "text": "Exactly one request A is active."
+          }
+        ],
+        "when": [
+          {
+            "id": "ignore.W1",
+            "text": "A new request B arrives."
+          }
+        ],
+        "then": [
+          {
+            "id": "ignore.T1",
+            "text": "Keep request A active."
+          },
+          {
+            "id": "ignore.T2",
+            "text": "Ignore request B without starting or queuing it."
+          },
+          {
+            "id": "ignore.T3",
+            "text": "Accept a later request when the active request has completed."
+          }
+        ]
+      },
+      "domainBindings": [
+        {
+          "name": "requests$",
+          "role": "source",
+          "type": "Request*"
+        },
+        {
+          "name": "executeRequest",
+          "role": "producer",
+          "type": "Request! → Result*"
+        },
+        {
+          "name": "results$",
+          "role": "output",
+          "type": "Result*"
+        }
+      ],
+      "intention": {
+        "phase": "Transformation",
+        "topology": {
+          "external": "1 → 1",
+          "patterns": [
+            "Dynamic Expansion",
+            "Flattening"
+          ],
+          "input": "first-order",
+          "output": "first-order"
+        },
+        "family": "CON",
+        "strategy": "CON.Ignore",
+        "parameterization": [
+          {
+            "category": "sel",
+            "role": "inner producer",
+            "value": {
+              "kind": "binding",
+              "ref": "executeRequest"
+            },
+            "clauseIds": [
+              "ignore.G2"
+            ]
+          }
+        ],
+        "trace": [
+          {
+            "decision": "topology",
+            "clauseIds": [
+              "ignore.G2",
+              "ignore.W1"
+            ]
+          },
+          {
+            "decision": "family",
+            "clauseIds": [
+              "ignore.G3",
+              "ignore.W1"
+            ]
+          },
+          {
+            "decision": "strategy",
+            "clauseIds": [
+              "ignore.T1",
+              "ignore.T2",
+              "ignore.T3"
+            ]
+          }
+        ],
+        "constraints": [
+          {
+            "text": "The existing inner remains active; reject busy arrivals.",
+            "clauseIds": [
+              "ignore.T1",
+              "ignore.T2"
+            ]
+          },
+          {
+            "text": "Do not invoke the producer for a rejected request.",
+            "clauseIds": [
+              "ignore.T2"
+            ]
+          },
+          {
+            "text": "Reopen admission on successful inner completion.",
+            "clauseIds": [
+              "ignore.T3"
+            ]
+          }
+        ]
+      },
+      "obligations": [
+        {
+          "id": "ignore.O1",
+          "text": "B does not connect or invoke the producer.",
+          "clauseIds": [
+            "ignore.T1",
+            "ignore.T2",
+            "ignore.T3"
+          ],
+          "status": "not-run"
+        },
+        {
+          "id": "ignore.O2",
+          "text": "After A completes, a new arrival can connect.",
+          "clauseIds": [
+            "ignore.T1",
+            "ignore.T2",
+            "ignore.T3"
+          ],
+          "status": "not-run"
+        }
+      ],
+      "assumptions": [
+        "Reference case concerns one independent connection; no sharing or timing modulation is requested.",
+        "Requests and result types are symbolic domain dependencies; producer creation and effects are supplied externally.",
+        "Normal, non-reentrant event ordering is assumed in this initial reference case."
+      ],
+      "unresolved": [
+        "Domain error handling and outer completion policy are not fully specified by the business scenario.",
+        "Physical cancellation of external work requires a teardown-capable producer; unsubscription alone does not prove physical cancellation.",
+        "Memory/backpressure and producer lifetime requirements need separate review."
+      ]
+    }
+  ]
+}

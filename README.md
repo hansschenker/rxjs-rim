@@ -110,6 +110,17 @@ node verify.mjs
 
 These checks examine trace IDs, canonical identifiers, parameter keys, local evidence and candidate derivations. They are not a full JSON Schema validator, a BDD parser, TypeScript checker or RxJS runtime verification suite.
 
+## Interactive documentation
+
+The VitePress site introduces the model and the standalone RIM Explorer presents the four canonical cases side by side with their derivations and evidence.
+
+```sh
+npm install
+npm run docs:dev
+```
+
+To generate an offline HTML artifact without installing dependencies, run `node scripts/prepare-docs.mjs` and open `artifacts/rim-explorer.html`. See [documentation instructions](docs/README.md).
+
 ## 6. Development principle
 
 M02 (Semantic Topology) remains an evolving prototype. M03 can challenge it through a bounded, verifiable use case. Do not try to complete all 55 strategies before testing this small bridge.

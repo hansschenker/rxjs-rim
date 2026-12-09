@@ -6,7 +6,20 @@ Created by **Hans Schenker with the help of OpenAI ChatGPT (GPT-6.2)**, which co
 
 **Version 0.1.0 · M03 of the RxJS Agent endeavour · RxJS 7.8.2 · 7 December 2026**
 
-## Mission
+## RIM-centric architecture — 9 December 2026
+
+**RIM is the semantic objective; RIL is the typed construction infrastructure.** The current research project is the [RxJS Construction Engine](https://github.com/hansschenker/rxjs-construction-engine). An autonomous RxJS Agent remains a future objective.
+
+RIL-03 introduces **RIM v0.2.0, the linear-workflow profile**, with versioned portable intention nodes, explicit dependencies, symbolic binding declarations and an output node. It is independent of concrete RxJS operator selection and does not require fabricated BDD clauses.
+
+| Profile | Scope | Artifacts |
+| --- | --- | --- |
+| v0.1.0 concurrency reference | Four BDD-derived concurrency cases | [Original schema](spec/rim.schema.json) and [reference cases](examples/concurrency.rim.json) |
+| v0.2.0 linear workflow | One array source and zero or more projections/prefix-retention nodes | [Schema](spec/linear-workflow.schema.json), [DoubleNumbers](examples/double-numbers.linear.rim.json), [contract](LINEAR-WORKFLOW.md) |
+
+The original concurrency schema, cases, traces, derivations and evidence remain unchanged. The two versioned profiles coexist; the new linear profile is not yet a universal replacement or a migration of concurrency cases. The [RIL implementation](https://github.com/hansschenker/rxjs-ril) constructs and validates the v0.2 profile and resolves the separate runtime environment. Native RxJS realization and behavioral verification are later milestones.
+
+## Original RIM v0.1 mission
 
 The Reactive Intention Model is a small, machine-readable intermediate representation of the reactive meaning of a business specification. It describes what the computation must do, using our four canonical RxJS vocabularies, without prescribing an operator name.
 
